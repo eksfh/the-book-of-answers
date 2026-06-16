@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Book of Answers</title>
+    <!-- 引入衬线字体，提升答案的仪式感 -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background-color: #0a0a0a;
+            color: #e0e0e0;
+            font-family: 'Helvetica Neue', 'PingFang SC', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* 星空画布固定在最底层 */
+        #starCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* 左右分栏布局 */
+        .container {
+            display: flex;
+            height: 100vh;
+            width: 100%;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* 左侧：提问区 */
+        .left-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+
+        /* 右侧：答案展示区 */
+        .right-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 40px;
+        }
+
+        .input-wrapper {
+            text-align: center;
+            width: 100%;
+            max-width: 360px;
+        }
+
+        .title {
+            font-size: 28px;
+            letter-spacing: 6px;
+            color: #ffffff;
+            margin-bottom: 12px;
+            font-weight: 300;
+            text-transform: uppercase;
+        }
+
+        .subtitle {
+            font-size: 12px;
+            letter-spacing: 2px;
+            color: #888888;
+            margin-bottom: 50px;
+        }
+
+        input {
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #444;
+            padding: 15px 5px;
+            font-size: 16px;
+            letter-spacing: 2px;
+            color: #fff;
+            outline: none;
+            text-align: center;
+            width: 100%;
+            transition: border-color 0.3s ease;
+        }
+
+        input::placeholder { color: #555; letter-spacing: 1px; }
+        input:focus { border-bottom-color: #aaa; }
+
+        .generate-btn {
+            margin-top: 45px;
+            background: transparent;
+            border: 1px solid #444;
+            padding: 14px 40px;
+            font-size: 12px;
+            letter-spacing: 4px;
+            color: #aaa;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            text-transform: uppercase;
+        }
+
+        .generate-btn:hover {
+            border-color: #fff;
+            color: #fff;
+            box-shadow: 0 0 15px rgba(255,255,255,0.1);
+        }
+
+        /* 答案卡片样式 */
+        .ticket {
+            width: 340px;
+            min-height: 480px;
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 50px 35px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            position: relative;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .ticket.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .ticket-date {
+            font-size: 10px;
+            letter-spacing: 3px;
+            color: #666;
+            align-self: flex-end;
+        }
+
+        .ticket-answer {
+            font-family: 'Noto Serif SC', serif;
+            font-size: 24px;
+            line-height: 2;
+            color: #f0f0f0;
+            letter-spacing: 5px;
+            text-align: center;
+            width: 100%;
+            min-height: 150px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-shadow: 0 0 20px rgba(255,255,255,0.15);
+        }
+
+        .ticket-question {
+            font-size: 11px;
+            letter-spacing: 2px;
+            color: #666;
+            margin-top: 40px;
+            word-break: break-all;
+            text-align: center;
+            max-width: 100%;
+        }
+
+        .save-btn {
+            margin-top: 35px;
+            background: none;
+            border: none;
+            font-size: 11px;
+            letter-spacing: 3px;
+            color: #666;
+            cursor: pointer;
+            opacity: 0;
+            transition: all 0.5s ease;
+        }
+
+        .save-btn.visible { opacity: 1; }
+        .save-btn:hover { color: #fff; }
+
+        /* 移动端适配 */
+        @media (max-width: 768px) {
+            .container { flex-direction: column; height: auto; min-height: 100vh; overflow-y: auto; }
+            .left-panel, .right-panel { flex: none; padding: 30px 25px; width: 100%; }
+            .left-panel { margin-top: 8vh; }
+            .title { font-size: 22px; letter-spacing: 4px; }
+            .ticket { width: 100%; max-width: 340px; min-height: 400px; }
+            body { overflow-y: auto; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 星空与流星画布 -->
+    <canvas id="starCanvas"></canvas>
+
+    <div class="container">
+        <!-- 左侧：提问区 -->
+        <div class="left-panel">
+            <div class="input-wrapper">
+                <h1 class="title">The Book of Answers</h1>
+                <p class="subtitle">在心中默念你的问题，然后点击下方按钮</p>
+                <input type="text" id="questionInput" placeholder="请输入你的问题..." autocomplete="off">
+                <button class="generate-btn" id="generateBtn">寻求答案</button>
+            </div>
+        </div>
+
+        <!-- 右侧：答案展示区 -->
+        <div class="right-panel">
+            <div class="ticket" id="ticket">
+                <div class="ticket-date" id="ticketDate"></div>
+                <div class="ticket-answer" id="ticketAnswer"></div>
+                <div class="ticket-question" id="ticketQuestion"></div>
+            </div>
+            <button class="save-btn" id="saveBtn">保存启示</button>
+        </div>
+    </div>
+
+    <!-- html2canvas 用于保存图片 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <script>
+        // ==================== 100+ 答案库 ====================
+        const answers = [
+            "去做吧", "再等等看", "跟随你的心", "无条件相信你自己就好",
+            "答案是肯定的", "现在不是时候", "别担心，一切都会好的", "放手一搏",
+            "你需要休息一下", "听从直觉", "不要害怕犯错", "时间会给你答案",
+            "专注于当下", "换个角度想想", "你已经做得很好了", "再坚持一下",
+            "顺其自然", "勇敢说不", "接受不完美", "这是成长的契机",
+            "值得冒险", "保持耐心", "你会遇到贵人", "放下执念",
+            "从心出发", "相信过程", "你并不孤单", "好事正在发生",
+            "先迈出第一步", "别被情绪左右", "向内寻找答案", "宇宙站在你这边",
+            "允许自己慢下来", "这是一个信号", "你比想象中更强大", "珍惜眼前人",
+            "学会拒绝", "拥抱变化", "你的善良自带光芒", "别回头，向前走",
+            "答案在你心中", "试着原谅自己", "享受这段旅程", "你值得拥有最好",
+            "保持好奇心", "别让恐惧定义你", "今天是个好日子", "一切皆有安排",
+            "你可以的", "再试一次", "倾听身体的声音", "远离消耗你的人",
+            "创造属于你的规则", "温柔地对待自己", "奇迹即将发生", "你正走在对的路上",
+            "深呼吸", "让子弹飞一会儿", "不必讨好所有人", "你的感受很重要",
+            "行动起来", "静观其变", "你已被爱包围", "打破常规",
+            "相信你的判断", "这不是终点", "给自己一个拥抱", "未来可期",
+            "你拥有选择权", "别急于求成", "灵感正在路上", "你是独一无二的",
+            "接受现实", "勇敢表达", "你会找到出路", "保持热爱",
+            "别给自己设限", "你值得被看见", "一切都会过去", "专注你能控制的",
+            "释放压力", "你正在蜕变", "相信美好", "别犹豫了",
+            "你的努力有意义", "学会感恩", "你已准备好", "让世界看到你的光",
+            "遵从内心", "别怕失败", "你比你以为的更幸运", "保持清醒",
+            "你正在被指引", "爱自己", "答案就在风中", "你终将抵达",
+            "沉住气", "大胆一点", "无需证明", "你已经知道答案了",
+            "停下来看看风景", "信任那个声音", "你不是一个人在战斗", "光明就在前方"
+        ];
+
+        // ==================== 星空与流星动画 ====================
+        const canvas = document.getElementById('starCanvas');
+        const ctx = canvas.getContext('2d');
+        let stars = [];
+        let meteors = [];
+        const STAR_COUNT = 200;
+        const METEOR_INTERVAL = 3000; // 流星平均间隔(ms)
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initStars();
+        }
+
+        function initStars() {
+            stars = [];
+            for (let i = 0; i < STAR_COUNT; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: Math.random() * 1.5 + 0.3,
+                    alpha: Math.random(),
+                    delta: (Math.random() - 0.5) * 0.02
+                });
+            }
+        }
+
+        function createMeteor() {
+            meteors.push({
+                x: Math.random() * canvas.width,
+                y: 0,
+                length: Math.random() * 80 + 40,
+                speed: Math.random() * 6 + 4,
+                angle: Math.PI / 4 + (Math.random() - 0.5) * 0.3,
+                alpha: 1
+            });
+        }
+
+        function drawStars() {
+            stars.forEach(star => {
+                star.alpha += star.delta;
+                if (star.alpha <= 0 || star.alpha >= 1) star.delta *= -1;
+                star.alpha = Math.max(0, Math.min(1, star.alpha));
+
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(220, 225, 235, ${star.alpha})`;
+                ctx.fill();
+            });
+        }
+
+        function drawMeteors() {
+            meteors = meteors.filter(m => m.alpha > 0 && m.y < canvas.height + 100);
+            meteors.forEach(m => {
+                const tailX = m.x - Math.cos(m.angle) * m.length;
+                const tailY = m.y - Math.sin(m.angle) * m.length;
+
+                const gradient = ctx.createLinearGradient(m.x, m.y, tailX, tailY);
+                gradient.addColorStop(0, `rgba(255, 255, 255, ${m.alpha})`);
+                gradient.addColorStop(1, `rgba(255, 255, 255, 0)`);
+
+                ctx.beginPath();
+                ctx.moveTo(m.x, m.y);
+                ctx.lineTo(tailX, tailY);
+                ctx.strokeStyle = gradient;
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                m.x += Math.cos(m.angle) * m.speed;
+                m.y += Math.sin(m.angle) * m.speed;
+                m.alpha -= 0.008;
+            });
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawStars();
+            drawMeteors();
+            requestAnimationFrame(animate);
+        }
+
+        // 定时生成流星
+        setInterval(() => {
+            if (Math.random() > 0.3) createMeteor();
+        }, METEOR_INTERVAL);
+
+        resize();
+        window.addEventListener('resize', resize);
+        animate();
+
+        // ==================== 核心业务逻辑 ====================
+        const questionInput = document.getElementById('questionInput');
+        const generateBtn = document.getElementById('generateBtn');
+        const ticket = document.getElementById('ticket');
+        const ticketDate = document.getElementById('ticketDate');
+        const ticketAnswer = document.getElementById('ticketAnswer');
+        const ticketQuestion = document.getElementById('ticketQuestion');
+        const saveBtn = document.getElementById('saveBtn');
+
+        function getCurrentTime() {
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            return `${now.getFullYear()}.${pad(now.getMonth()+1)}.${pad(now.getDate())}  ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        }
+
+        function typeWriter(element, text, speed = 90) {
+            return new Promise(resolve => {
+                let i = 0;
+                element.innerHTML = '';
+                const interval = setInterval(() => {
+                    if (i < text.length) {
+                        element.textContent += text[i];
+                        i++;
+                    } else {
+                        clearInterval(interval);
+                        resolve();
+                    }
+                }, speed);
+            });
+        }
+
+        async function generateAnswer() {
+            const question = questionInput.value.trim() || '一个未说出口的问题';
+            
+            // 重置卡片状态
+            ticket.classList.remove('visible');
+            saveBtn.classList.remove('visible');
+            
+            // 短暂延迟后显示卡片（营造揭晓感）
+            await new Promise(r => setTimeout(r, 300));
+            ticket.classList.add('visible');
+            
+            ticketDate.textContent = getCurrentTime();
+            ticketQuestion.textContent = `Q: ${question}`;
+            
+            const answer = answers[Math.floor(Math.random() * answers.length)];
+            await typeWriter(ticketAnswer, answer, 90);
+            
+            saveBtn.classList.add('visible');
+        }
+
+        generateBtn.addEventListener('click', generateAnswer);
+        questionInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter') generateAnswer();
+        });
+
+        // 保存为图片
+        saveBtn.addEventListener('click', async () => {
+            const originalText = saveBtn.textContent;
+            saveBtn.textContent = '生成中...';
+            saveBtn.style.pointerEvents = 'none';
+            try {
+                const c = await html2canvas(ticket, {
+                    scale: 3,
+                    backgroundColor: '#0a0a0a',
+                    useCORS: true
+                });
+                const link = document.createElement('a');
+                link.download = `Answer_${Date.now()}.png`;
+                link.href = c.toDataURL('image/png');
+                link.click();
+            } catch(err) {
+                console.error('保存失败:', err);
+            } finally {
+                saveBtn.textContent = originalText;
+                saveBtn.style.pointerEvents = 'auto';
+            }
+        });
+    </script>
+</body>
+</html>
